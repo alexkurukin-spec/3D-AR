@@ -152,22 +152,47 @@ ngrok http 5173
 
 ---
 
-## 🛒 TODO: интеграция с Tilda / Shopify
+## 🛒 Интеграция с AdvantShop
 
-Кнопка «Добавить в корзину» уже формирует `OrderPayload` (JSON) — см.
-`store.exportOrder()` и `src/types/index.ts`. Дальше:
+Бэкенд магазина — **AdvantShop**, и кнопка «Добавить в корзину» уже
+интегрирована. Поведение выбирается через `VITE_INTEGRATION_MODE` в `.env`
+(см. `.env.example`), а логика — в `src/lib/advantshop.ts`:
 
-### Tilda
-- [ ] Встроить приложение в блок **T123 (HTML)** или отдельную страницу через `<iframe>`.
-- [ ] По «Добавить в корзину» вызывать `window.parent.postMessage(order, '*')` и на стороне Tilda класть товар в корзину через **Tilda Members/JS API** (`tcart__addProduct`).
-- [ ] Прокинуть превью (PNG dataURL) как изображение позиции корзины.
+| Режим | Что делает |
+| --- | --- |
+| `postmessage` *(реком.)* | Конфигуратор встроен в страницу через `<iframe>` и шлёт заказ на сайт; `cart-bridge.js` кладёт товар-конструктор в корзину и подставляет состав в комментарий заказа. |
+| `link` | Открывает документированную ссылку AdvantShop `/cart/add/{offerId}`. |
+| `api` | Создаёт заказ через REST API AdvantShop силами бэкенд-прокси (ключ API — только на сервере). |
+| `download` | Фолбэк без бэкенда: выгрузка JSON + PNG. |
 
-### Shopify
-- [ ] Создать «кастомный товар» через **Storefront API** (`cartLinesAdd`) с атрибутами из `OrderPayload` (тип композиции, список шаров, литры гелия).
-- [ ] Хранить конфигурацию в line item properties (`_config: JSON`) для менеджера/сборщика.
-- [ ] Считать цену на бэкенде (Functions / Draft Orders), а `pricing.ts` использовать как предварительную оценку для UI.
+Пошаговая настройка каждого режима, готовый скрипт для сайта
+(`cart-bridge.js`) и пример прокси (`order-proxy.example.mjs`) — в
+**[`integration/advantshop/README.md`](integration/advantshop/README.md)**.
 
-### Общее
+Быстрый старт (встраивание в iframe):
+
+```env
+# .env
+VITE_ADVANTSHOP_URL=https://your-shop.ru
+VITE_INTEGRATION_MODE=postmessage
+```
+
+```html
+<!-- на странице сайта AdvantShop -->
+<iframe src="https://configurator.your-shop.ru/" allow="xr-spatial-tracking; camera"
+        style="width:100%;height:88vh;border:0"></iframe>
+<script>window.SHARODUVY_OFFER_ID='12345';
+        window.SHARODUVY_ORIGIN='https://configurator.your-shop.ru';</script>
+<script src="/path/to/cart-bridge.js"></script>
+```
+
+> Состав заказа (`toAdvantOrder()`) содержит человекочитаемый список позиций,
+> ориентировочную цену, PNG-превью и полный слепок конфигурации
+> (`configuration`) для восстановления сборки флористом.
+
+### TODO / развитие
+- [ ] Сверить точный путь REST-эндпоинта заказов и схему тела с вашей версией [API AdvantShop](https://www.advantshop.net/api) (при необходимости поправить `mapToAdvantOrder()` в прокси).
+- [ ] Подтвердить `offerId` товара-конструктора и селекторы поля комментария под вашу тему в `cart-bridge.js`.
 - [ ] Загрузка/сохранение конфигураций (share-ссылка, кодирование состояния в URL).
 - [ ] Реальные каталожные цены и наличие цветов из ERP/1С.
 - [ ] Аналитика (что собирают чаще всего), A/B пресетов.
